@@ -50,7 +50,7 @@
     Blue screen with a 5-minute countdown, then the film plays once, then back to the blue screen.
     SPACE = play the film now      S = stop the film      F = full screen                                       */
 const WAIT = 5*60;   // seconds of blue screen between showings
-const FRAME = 0.86;  // height of the 4:3 frame (1 = full screen height); the timer sits underneath
+const FRAME = 1;     // height of the 4:3 frame (1 = full screen height); the timer sits underneath
 
 const v=document.getElementById('v'), body=document.body, next=document.getElementById('next');
 let left=WAIT, last=null;
@@ -85,7 +85,8 @@ function layout(){
   const vw=pw; v.style.cssText=`inset:auto;left:${(W-vw)/2}px;top:${py}px;width:${vw}px;height:${ph}px`;
   mL.style.cssText=`left:0;width:${Math.ceil(px)}px`; mR.style.cssText=`left:${Math.floor(px+pw)}px;right:0`;
   const b=document.getElementById('blue'); b.style.cssText=`left:${px}px;width:${pw}px;top:${py}px;height:${ph}px`;
-  next.style.top=(py+ph+py/2)+'px'; document.getElementById('hint').style.top=(py/2)+'px'; next.style.transform='translateY(-50%)';   // timer in the middle of the black below
+  next.style.top=(py>40? py+ph+py/2 : py+ph*0.93)+'px'; next.style.transform='translateY(-50%)';   // timer under the frame if there is room, else at its bottom edge
+  document.getElementById('hint').style.top=(py>40? py/2 : py+ph*0.06)+'px';
 }
 let px=0, py=0;
 addEventListener('resize',layout); v.addEventListener('loadedmetadata',layout); layout();
