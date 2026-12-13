@@ -126,7 +126,7 @@ function layout(){
   if(pw>W*0.98){ pw=W*0.98; ph=pw*3/4; }
   px=(W-pw)/2; py=(H-ph)/2;                     // frame dead centre of the screen
   // film: 16:9 file whose 4:3 picture lands exactly on the frame
-  const vw=pw; v.style.cssText=`inset:auto;left:${(W-vw)/2}px;top:${py}px;width:${vw}px;height:${ph}px`;
+  const vw=ph*16/9; v.style.cssText=`inset:auto;left:${(W-vw)/2}px;top:${py}px;width:${vw}px;height:${ph}px`;
   mL.style.cssText=`left:0;width:${Math.ceil(px)}px`; mR.style.cssText=`left:${Math.floor(px+pw)}px;right:0`;
   const b=document.getElementById('blue'); b.style.cssText=`left:${px}px;width:${pw}px;top:${py}px;height:${ph}px`;
   next.style.top=(py>40? py+ph+py/2 : py+ph*0.93)+'px'; next.style.transform='translateY(-50%)';   // timer under the frame if there is room, else at its bottom edge
@@ -177,10 +177,12 @@ const goFull=()=>{ if(!document.fullscreenElement && document.documentElement.re
 const enter=document.getElementById('enter'), load=document.getElementById('load');
 (async()=>{
   try{
-    const r=await fetch('film.mp4'); const total=+r.headers.get('content-length')||0, rd=r.body.getReader(), parts=[]; let got=0;
-    for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); got+=value.length; if(total) load.textContent='LOADING '+Math.floor(got/total*100)+'%'; }
+    // full-quality film (1920x1080, same file as the projector), split into parts because GitHub allows 100 MB per file
+    const files=['film.part0','film.part1','film.part2'], TOTAL=250080458, parts=[]; let got=0;
+    for(const f of files){ const r=await fetch(f); if(!r.ok) throw 0; const rd=r.body.getReader();
+      for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); got+=value.length; load.textContent='LOADING '+Math.min(99,Math.floor(got/TOTAL*100))+'%'; } }
     v.src=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));
-  }catch(e){ v.src='film.mp4'; }
+  }catch(e){ load.textContent='COULD NOT LOAD — PLEASE RELOAD'; return; }
   v.load();
   enter.classList.add('ready'); load.textContent='CLICK TO ENTER';   // film is in memory (iPhones only decode after the click)
 })();
