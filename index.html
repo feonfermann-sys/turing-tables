@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turing Tables</title>
+<meta name="claude:search" content="A short film shown inside a grainy blue waiting screen that says please stand by, with a countdown under a 4:3 frame. When the countdown ends the screen glitches and the film plays, then the wait starts again. Click to enter full screen; press space or tap the frame to start the film at once. Works like a gallery projection or video installation loop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:#000;overflow:hidden;
+    font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;color:#f2f2f2}
+  video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;transition:opacity .6s}
+  body.film video{opacity:1}
+  body.cut video{transition:none}
+  .mask{position:fixed;top:0;bottom:0;background:#000;pointer-events:none}
+  #blue{position:fixed;inset:0;transition:opacity .8s;overflow:hidden}
+  body.film #blue,body.film .bottom,body.film .hint{opacity:0}
+  .hint{transition:opacity .8s}
+  #blue canvas{position:absolute;inset:0;width:100%;height:100%}
+  .mid{position:absolute;left:0;right:0;top:50%;transform:translateY(-.6em);text-align:center;line-height:1.5;
+    font-size:clamp(14px,1.25vw,26px);letter-spacing:.06em;white-space:pre}
+  .bottom{position:fixed;left:0;right:0;transition:opacity .8s;text-align:center;font-weight:300;
+    font-size:clamp(12px,1vw,20px);letter-spacing:.14em;opacity:.9}
+  #enter:not(.ready){cursor:default}
+  #enter:not(.ready) small{animation:none}
+  #enter{position:fixed;inset:0;z-index:5;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2em;
+    font-size:clamp(14px,1.6vw,28px);letter-spacing:.3em;cursor:pointer}
+  #enter small{font-size:.5em;font-weight:300;letter-spacing:.25em;opacity:.7;animation:blink 1.6s steps(1) infinite}
+  body.in #enter{display:none}
+  .hint{position:fixed;left:0;right:0;bottom:1.2vh;text-align:center;font-size:11px;letter-spacing:.18em;opacity:.35;font-weight:300}
+  .cur{animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+</style>
+</head>
+<body>
+<video id="v" preload="auto" playsinline></video>
+<div class="mask" id="mL"></div><div class="mask" id="mR"></div>
+<div id="enter">TURING TABLES<small id="load">LOADING 0%</small></div>
+<div id="blue">
+  <canvas id="bg"></canvas>
+  <div class="mid" id="mid">PLEASE STAND BY<span class="cur">_</span></div>
+  </div>
+<div class="bottom" id="next">05:00</div>
+<div class="hint" id="hint">SPACE OR TAP THE FRAME TO BEGIN NOW · F FULL SCREEN</div>
+<script>
+/*  Turing Tables projection
+    Blue screen with a 5-minute countdown, then the film plays once, then back to the blue screen.
+    SPACE = play the film now      S = stop the film      F = full screen                                       */
+const WAIT = 5*60;   // seconds of blue screen between showings
+const FRAME = 0.86;  // height of the 4:3 frame (1 = full screen height); the timer sits underneath
+
+const v=document.getElementById('v'), body=document.body, next=document.getElementById('next');
+let left=WAIT, last=null;
+const mmss=t=>{t=Math.max(0,Math.ceil(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+const inFilm=()=>body.classList.contains('film');
+
+const blue=document.getElementById('blue'), TEXT='PLEASE STAND BY', mid=document.getElementById('mid');
+const GARB='░▒▓█▌▐■□▪◆¶§¥¤±≈≠÷×∆∑∏√∞╪╫┤├┼┴┬═║╔╗╚╝0123456789abcdef#%&@$<>/\\|{}[]~^';
+let trans=null;   // time the transition started
+// transition: the text glitches apart, the screen tears, goes clean blue, then the film (which opens on the same blue) takes over
+function startTransition(){ if(trans!==null||inFilm()) return; trans=performance.now(); v.currentTime=0; }
+function playFilm(){
+  trans=null; body.classList.add('cut','film');
+  v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{ body.classList.remove('film'); resetBlue(); }); });
+  setTimeout(()=>body.classList.remove('cut'),50);
+}
+function resetBlue(){ trans=null; mid.innerHTML=TEXT+'<span class="cur">_</span>'; next.style.visibility=''; left=WAIT; }
+function corrupt(p,spill){
+  let t=[...TEXT].map(c=>Math.random()<p*(c===' '?.2:.6)?GARB[Math.floor(Math.random()*GARB.length)]:c).join('');
+  for(let k=0;k<spill;k++) t+='\n'+[...TEXT].map(()=>Math.random()<p*(.3+.12*k)?GARB[Math.floor(Math.random()*GARB.length)]:' ').join('');
+  return t;
+}
+v.addEventListener('ended',()=>{ body.classList.remove('film'); resetBlue(); });
+
+// black outside the 4:3 picture
+function layout(){
+  const W=innerWidth,H=innerHeight;
+  let ph=H*FRAME, pw=ph*4/3;
+  if(pw>W*0.98){ pw=W*0.98; ph=pw*3/4; }
+  px=(W-pw)/2; py=(H-ph)/2;                     // frame dead centre of the screen
+  // film: 16:9 file whose 4:3 picture lands exactly on the frame
+  const vw=pw; v.style.cssText=`inset:auto;left:${(W-vw)/2}px;top:${py}px;width:${vw}px;height:${ph}px`;
+  mL.style.cssText=`left:0;width:${Math.ceil(px)}px`; mR.style.cssText=`left:${Math.floor(px+pw)}px;right:0`;
+  const b=document.getElementById('blue'); b.style.cssText=`left:${px}px;width:${pw}px;top:${py}px;height:${ph}px`;
+  next.style.top=(py+ph+py/2)+'px'; next.style.transform='translateY(-50%)';   // timer in the middle of the black below
+}
+let px=0, py=0;
+addEventListener('resize',layout); v.addEventListener('loadedmetadata',layout); layout();
+
+// the usual blue: Kai's colour, grain, slow rolling bar
+const bg=document.getElementById('bg'), cx=bg.getContext('2d'), bar=Math.random();
+const tiles=[...Array(4)].map(()=>{const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d'),im=g.createImageData(160,160);
+  for(let i=0;i<im.data.length;i+=4){im.data[i]=im.data[i+1]=im.data[i+2]=242;im.data[i+3]=Math.random()<.45?Math.random()*255*.26:0}
+  g.putImageData(im,0,0);return c});
+
+function frame(now){
+  const dt=last===null?0:(now-last)/1000; last=now;
+  if(!inFilm()){
+    if(trans===null){ if(body.classList.contains('in')) left-=dt; next.textContent=mmss(left); if(left<=0) startTransition(); }
+    bg.width=Math.round(blue.clientWidth/2); bg.height=Math.round(blue.clientHeight/2);
+    cx.fillStyle='#0100d5'; cx.fillRect(0,0,bg.width,bg.height);
+    const t=tiles[Math.floor(now/40)%4],ox=-Math.random()*160,oy=-Math.random()*160;
+    for(let y=oy;y<bg.height;y+=160)for(let x=ox;x<bg.width;x+=160)cx.drawImage(t,x,y);
+    const bh=bg.height*.14,span=bg.height+bh*2,by=((now*.025+bar*span)%span)-bh;
+    const gr=cx.createLinearGradient(0,by,0,by+bh);gr.addColorStop(0,'rgba(242,242,242,0)');gr.addColorStop(.5,'rgba(242,242,242,.06)');gr.addColorStop(1,'rgba(242,242,242,0)');
+    cx.fillStyle=gr;cx.fillRect(0,by,bg.width,bh);
+    if(trans!==null){
+      const e=(now-trans)/1000;
+      if(e<1.1){                                    // glitch builds up
+        const p=Math.min(1,(e/1.1)**1.5);
+        if(Math.floor(now/66)!==Math.floor((now-dt*1000)/66)) mid.textContent=corrupt(p,e>.35?Math.round(p*4):0);
+        next.textContent='00:00'; next.style.visibility=Math.floor(e*8)%2?'hidden':'';
+        const bands=Math.floor(p*7);                // horizontal tearing
+        for(let i=0;i<bands;i++){const y=Math.random()*bg.height,h=2+Math.random()*bg.height*.05*p,dx=(Math.random()-.5)*bg.width*.12*p;
+          cx.drawImage(bg,0,y,bg.width,h,dx,y,bg.width,h);}
+        if(Math.random()<p*.25){cx.fillStyle='rgba(242,242,242,.08)';cx.fillRect(0,0,bg.width,bg.height)}
+      } else if(e<1.6){ mid.textContent=''; next.style.visibility='hidden'; }   // clean blue, a beat of silence
+      else playFilm();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// if opened in a normal browser window: the first click or key goes full screen
+const goFull=()=>{ if(!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); };
+// the whole film is downloaded into memory before anyone can enter, so playback never waits on the network
+const enter=document.getElementById('enter'), load=document.getElementById('load');
+(async()=>{
+  try{
+    const r=await fetch('film.mp4'); const total=+r.headers.get('content-length')||0, rd=r.body.getReader(), parts=[]; let got=0;
+    for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); got+=value.length; if(total) load.textContent='LOADING '+Math.floor(got/total*100)+'%'; }
+    v.src=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));
+  }catch(e){ v.src='film.mp4'; }
+  v.load();
+  enter.classList.add('ready'); load.textContent='CLICK TO ENTER';   // film is in memory (iPhones only decode after the click)
+})();
+enter.addEventListener('click',()=>{ if(!enter.classList.contains('ready')) return; goFull(); body.classList.add('in'); v.muted=false; v.play().then(()=>{v.pause();v.currentTime=0}).catch(()=>{}); left=WAIT; });
+document.getElementById('blue').addEventListener('click',()=>{ if(body.classList.contains('in')) startTransition(); });
+addEventListener('keydown',e=>{
+  if(!body.classList.contains('in')) return;
+  if(e.key===' '){ e.preventDefault(); startTransition(); }
+  else if(e.key.toLowerCase()==='s'){ if(inFilm()){ v.pause(); body.classList.remove('film'); resetBlue(); } }
+  else if(e.key.toLowerCase()==='f'){ document.fullscreenElement?document.exitFullscreen():goFull(); }
+});
+</script>
+</body>
+</html>
