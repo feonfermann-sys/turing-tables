@@ -66,7 +66,9 @@ const blue=document.getElementById('blue'), TEXT='PLEASE STAND BY', mid=document
 const GARB='░▒▓█▌▐■□▪◆¶§¥¤±≈≠÷×∆∑∏√∞╪╫┤├┼┴┬═║╔╗╚╝0123456789abcdef#%&@$<>/\\|{}[]~^';
 let trans=null;   // time the transition started
 // transition: the text glitches apart, the screen tears, goes clean blue, then the film (which opens on the same blue) takes over
-function startTransition(){ if(trans!==null||inFilm()) return; trans=performance.now(); v.currentTime=0; snap=mid.textContent.replace(/_$/,''); }
+function startTransition(){ if(trans!==null||inFilm()) return;
+  if(standby){ v.currentTime=0; playFilm(); return; }   // after the blue, straight into the film
+  trans=performance.now(); v.currentTime=0; snap=mid.textContent.replace(/_$/,''); }
 function playFilm(){
   trans=null; body.classList.add('cut','film');
   v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{ body.classList.remove('film'); resetBlue(); }); });
@@ -75,26 +77,38 @@ function playFilm(){
 function resetBlue(){ trans=null; if(POEM) poemStart(); else mid.innerHTML=TEXT+'<span class="cur">_</span>'; next.style.visibility=''; left=WAIT; }
 let snap=TEXT;
 // ---- poem mode: types the poem line by line, an empty line in poem.txt starts a new verse
-const TYPE_SPEED=20, LINE_HOLD=1.3, VERSE_HOLD=3.5, END_HOLD=8;   // characters per second, pauses in seconds
-let POEM=null, pv=0, pl=0, pc=0, wait=0, clearAfter=false, screen=[];
+const SIGNATURE=['— code-davinci-002','(an early version of ChatGPT)'];   // shown as the last verse
+const PASSES=2, STANDBY=20;   // the poem plays twice, then plain blue for the last 20 seconds, then the film
+// base pace; it is stretched or squeezed a little so that the two passes end exactly STANDBY seconds before 00:00
+let TYPE_SPEED=20, LINE_HOLD=1.3, VERSE_HOLD=3.5, END_HOLD=8, START_HOLD=1.5;   // characters per second, pauses in seconds
+let POEM=null, pv=0, pl=0, pc=0, wait=0, clearAfter=false, screen=[], pass=0, standby=false;
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-function poemStart(){ pv=0; pl=0; pc=0; wait=1.5; clearAfter=false; screen=[]; poemDraw(''); }
+function poemStart(){ pv=0; pl=0; pc=0; pass=0; standby=false; wait=START_HOLD; clearAfter=false; screen=[]; poemDraw(''); }
+function poemLength(){ const lines=POEM.flat(); return START_HOLD + lines.join('').length/TYPE_SPEED + (lines.length-POEM.length)*LINE_HOLD + (POEM.length-1)*VERSE_HOLD + END_HOLD; }
 // finished lines of the verse are dimmed, the line being typed (or just finished) is bright with the cursor
 function poemDraw(bright){ mid.innerHTML=screen.map(t=>'<span class="old">'+esc(t)+'</span>\n').join('')+esc(bright)+'<span class="cur">_</span>'; }
 function poemTick(dt){
-  if(wait>0){ wait-=dt; if(wait<=0&&clearAfter){ screen=[]; clearAfter=false; poemDraw(''); } return; }
+  if(standby) return;
+  if(wait>0){ wait-=dt; if(wait<=0&&clearAfter){ screen=[]; clearAfter=false;
+      if(pass>=PASSES){ standby=true; mid.innerHTML=''; return; }
+      poemDraw(''); } return; }
   const line=POEM[pv][pl], n0=Math.floor(pc); pc=Math.min(line.length,pc+dt*TYPE_SPEED);
   if(Math.floor(pc)!==n0) poemDraw(line.slice(0,Math.floor(pc)));
   if(pc>=line.length){
     pl++; pc=0;
     screen.push(line);                              // it stays bright on screen during the hold, dims when the next line starts
     if(pl<POEM[pv].length) wait=LINE_HOLD;
-    else { pl=0; pv++; clearAfter=true; wait=VERSE_HOLD; if(pv>=POEM.length){ pv=0; wait=END_HOLD; } }
+    else { pl=0; pv++; clearAfter=true; wait=VERSE_HOLD; if(pv>=POEM.length){ pv=0; pass++; wait=END_HOLD; } }
   }
 }
 fetch('poem.txt').then(r=>r.ok?r.text():'').then(t=>{
   const verses=t.replace(/\r/g,'').split('\n').filter(l=>!l.startsWith('#')).join('\n').trim().split(/\n\s*\n/).map(v=>v.split('\n').map(l=>l.trimEnd()).filter(Boolean)).filter(v=>v.length);
-  if(verses.length){ POEM=verses; body.classList.add('poem'); if(trans===null&&!inFilm()) poemStart(); }
+  if(verses.length){
+    POEM=[...verses,SIGNATURE];
+    const k=Math.max(.6,Math.min(1.6,(WAIT-STANDBY)/(PASSES*poemLength())));   // fit the two passes into the wait
+    TYPE_SPEED/=k; LINE_HOLD*=k; VERSE_HOLD*=k; END_HOLD*=k; START_HOLD*=k;
+    body.classList.add('poem'); if(trans===null&&!inFilm()) poemStart();
+  }
 }).catch(()=>{});
 
 function corrupt(p,spill){
