@@ -34,6 +34,7 @@
   #enter small{font-size:.5em;font-weight:300;letter-spacing:.25em;opacity:.7;animation:blink 1.6s steps(1) infinite}
   body.in #enter{display:none}
   .hint{position:fixed;left:0;right:0;transform:translateY(-50%);text-align:center;font-size:11px;letter-spacing:.18em;opacity:.35;font-weight:300}
+  body.blank .bottom{opacity:0;transition:opacity 2.5s}   /* timer fades out for the last blue seconds */
   .cur{animation:blink 1s steps(1) infinite}
   @keyframes blink{50%{opacity:0}}
 </style>
@@ -83,14 +84,14 @@ const PASSES=2, STANDBY=20;   // the poem plays twice, then plain blue for the l
 let TYPE_SPEED=20, LINE_HOLD=1.3, VERSE_HOLD=3.5, END_HOLD=8, START_HOLD=1.5;   // characters per second, pauses in seconds
 let POEM=null, pv=0, pl=0, pc=0, wait=0, clearAfter=false, screen=[], pass=0, standby=false;
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-function poemStart(){ pv=0; pl=0; pc=0; pass=0; standby=false; wait=START_HOLD; clearAfter=false; screen=[]; poemDraw(''); }
+function poemStart(){ body.classList.remove('blank'); pv=0; pl=0; pc=0; pass=0; standby=false; wait=START_HOLD; clearAfter=false; screen=[]; poemDraw(''); }
 function poemLength(){ const lines=POEM.flat(); return START_HOLD + lines.join('').length/TYPE_SPEED + (lines.length-POEM.length)*LINE_HOLD + (POEM.length-1)*VERSE_HOLD + END_HOLD; }
 // finished lines of the verse are dimmed, the line being typed (or just finished) is bright with the cursor
 function poemDraw(bright){ mid.innerHTML=screen.map(t=>'<span class="old">'+esc(t)+'</span>\n').join('')+esc(bright)+'<span class="cur">_</span>'; }
 function poemTick(dt){
   if(standby) return;
   if(wait>0){ wait-=dt; if(wait<=0&&clearAfter){ screen=[]; clearAfter=false;
-      if(pass>=PASSES){ standby=true; mid.innerHTML=''; return; }
+      if(pass>=PASSES){ standby=true; mid.innerHTML=''; body.classList.add('blank'); return; }
       poemDraw(''); } return; }
   const line=POEM[pv][pl], n0=Math.floor(pc); pc=Math.min(line.length,pc+dt*TYPE_SPEED);
   if(Math.floor(pc)!==n0) poemDraw(line.slice(0,Math.floor(pc)));
