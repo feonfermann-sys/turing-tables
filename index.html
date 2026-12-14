@@ -56,7 +56,7 @@
     If poem.txt has text in it, the waiting screen types out the poem instead of PLEASE STAND BY.                                       */
 const WAIT = 5*60;   // seconds of blue screen between showings
 const BLUE_PAUSE = 2.5;   // seconds of plain blue after the countdown, before the film
-const FRAME = 1;     // height of the 4:3 frame (1 = full screen height); the timer sits underneath
+const FRAME = 0.88;    // height of the 4:3 frame (1 = full screen height); the timer sits underneath
 
 const v=document.getElementById('v'), body=document.body, next=document.getElementById('next');
 let left=WAIT, last=null;
@@ -177,8 +177,8 @@ const goFull=()=>{ if(!document.fullscreenElement && document.documentElement.re
 const enter=document.getElementById('enter'), load=document.getElementById('load');
 (async()=>{
   try{
-    // full-quality film (1920x1080, same file as the projector), split into parts because GitHub allows 100 MB per file
-    const files=['film.part0','film.part1','film.part2'], TOTAL=250080458, parts=[]; let got=0;
+    // full-quality film (the original Premiere export, same file as the projector), split into parts because GitHub allows 100 MB per file
+    const files=['film.part0','film.part1','film.part2','film.part3','film.part4'], TOTAL=430430507, parts=[]; let got=0;
     for(const f of files){ const r=await fetch(f); if(!r.ok) throw 0; const rd=r.body.getReader();
       for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); got+=value.length; load.textContent='LOADING '+Math.min(99,Math.floor(got/TOTAL*100))+'%'; } }
     v.src=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));
